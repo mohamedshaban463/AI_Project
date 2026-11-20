@@ -33,6 +33,8 @@ class CubicGame:
         
     def undo_move(self, x: int, y: int, z: int):
         self.board[x, y, z] = Player.EMPTY.value
+        if self.move_history and self.move_history[-1][:3] == (x, y, z):
+            self.move_history.pop()
         
     def is_valid_move(self, x: int, y: int, z: int) -> bool:
         if not (0 <= x < 4 and 0 <= y < 4 and 0 <= z < 4):
@@ -161,3 +163,6 @@ class CubicGame:
         
     def get_board_copy(self) -> np.ndarray:
         return self.board.copy()
+        
+    def get_state_hash(self) -> int:
+        return hash(self.board.tobytes())
