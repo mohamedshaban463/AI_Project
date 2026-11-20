@@ -163,6 +163,3 @@ class CubicGame:
         
     def get_board_copy(self) -> np.ndarray:
         return self.board.copy()
-        
-    def get_state_hash(self) -> int:
-        return hash(self.board.tobytes())
