@@ -1,16 +1,3 @@
-"""
-Players used by the Role 5 experiment harness.
-
-Put this file in the same folder as cubic_game.py and ai_player.py.
-
-Every player has:
-    get_move(game) -> (x, y, z)
-    nodes_evaluated   search nodes visited during the last get_move call
-    cutoffs           alpha-beta cutoff events during the last call (or None)
-    pruned_nodes      ESTIMATED nodes skipped by alpha-beta during the last call (or None)
-    evaluations       heuristic evaluate() calls, including move ordering (or None)
-"""
-
 import random
 
 from ai_player import AIPlayer
@@ -18,7 +5,6 @@ from cubic_game import Player
 
 
 class RandomPlayer:
-    """Picks a uniformly random empty cell."""
 
     def __init__(self, seed=None):
         self.name = "random"
@@ -38,10 +24,6 @@ class RandomPlayer:
 
 
 def _subtree_size(empties, depth):
-    """
-    Number of _minimax calls in a full (unpruned) subtree whose root is called
-    with `depth` plies left and `empties` empty cells.
-    """
     size = 1
     if depth > 0 and empties > 0:
         size += empties * _subtree_size(empties - 1, depth - 1)
@@ -49,20 +31,6 @@ def _subtree_size(empties, depth):
 
 
 class CountingAIPlayer(AIPlayer):
-    """
-    The team's AIPlayer plus three counters, without editing ai_player.py.
-
-    _minimax below is the same search as AIPlayer._minimax (same moves, same
-    node counts - run check_harness.py to confirm after any change to
-    ai_player.py). It only adds counters:
-        cutoffs      how many times alpha-beta stopped looking at a node
-        pruned_nodes estimated number of nodes in the skipped subtrees. It
-                     assumes the skipped subtrees contain no finished games,
-                     so it is an estimate, not an exact count.
-        evaluations  how many times heuristic.evaluate() ran (includes the
-                     calls made while ordering moves, which nodes_evaluated
-                     does not count)
-    """
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -87,8 +55,6 @@ class CountingAIPlayer(AIPlayer):
         self.cutoffs += 1
         skipped = n_moves - index - 1
         if skipped > 0:
-            # each skipped move would have been a call with depth-1 plies left
-            # and n_moves-1 empty cells
             self.pruned_nodes += skipped * _subtree_size(n_moves - 1, depth - 1)
 
     def _minimax(self, game, depth, alpha, beta, is_maximizing):
@@ -134,21 +100,12 @@ class CountingAIPlayer(AIPlayer):
 
 
 class MinimaxPlayer:
-    """
-    Wraps the team's search with a fixed depth and no time limit, so results
-    depend on depth only, not on how fast the computer is.
-
-    Note: AIPlayer deepens the search by 1 when 20 or fewer cells are empty
-    and by 2 when 10 or fewer are empty. So "depth 2" really plays at depth 3
-    and 4 near the end of a game. Mention this in the report.
-    """
 
     def __init__(self, depth, time_limit=None):
         self.depth = depth
         self.name = f"minimax_d{depth}"
         self.ai = CountingAIPlayer("hard", time_limit=time_limit or 1e9)
-        self.ai.max_depth = depth  # overrides the depth set by the difficulty
-
+        self.ai.max_depth = depth 
     @property
     def nodes_evaluated(self):
         return self.ai.nodes_evaluated
@@ -170,7 +127,6 @@ class MinimaxPlayer:
 
 
 def make_player(spec, seed=None):
-    """'random' or 'minimax:N' (N = search depth) -> a player object."""
     spec = spec.strip().lower()
     if spec == "random":
         return RandomPlayer(seed)
