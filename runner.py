@@ -1,23 +1,3 @@
-"""
-Role 5 experiment runner: plays batches of games and saves the statistics.
-
-Put this file next to cubic_game.py, ai_player.py and players.py.
-
-Examples (run from that folder):
-    python runner.py --a minimax:2 --b random --games 20 --seed 42
-    python runner.py --a minimax:2 --b minimax:4 --games 10 --seed 42 --memory
-
-Output (in --out, default "results"), tag = "<a>_vs_<b>":
-    <tag>_games.csv  one row per game  (winner, moves, total time, memory)
-    <tag>_turns.csv  one row per move  (player, cell, seconds, nodes, cutoffs,
-                     estimated pruned nodes, heuristic evaluations)
-    <tag>_positions.csv  the board after every move + the game outcome
-                         (generate_dataset.py turns these into the dataset)
-
-Players are called "A" and "B". The first mover alternates every game (A, B,
-A, ...), because Qubic favours the player who moves first.
-"""
-
 import argparse
 import csv
 import os
@@ -30,16 +10,11 @@ import numpy as np
 from cubic_game import CubicGame, Player
 from players import make_player
 
-FIRST_VALUE = Player.HUMAN.value   # 1 = the player who moves first
-SECOND_VALUE = Player.AI.value     # 2 = the player who moves second
+FIRST_VALUE = Player.HUMAN.value 
+SECOND_VALUE = Player.AI.value
 
 
 def view_for(game, mover_value):
-    """
-    The team's AIPlayer always thinks it is Player.AI (value 2) and the
-    opponent is Player.HUMAN (value 1). So we show every player a board in
-    which its own pieces are 2 and the opponent's are 1.
-    """
     view = CubicGame()
     board = game.board
     if mover_value == SECOND_VALUE:
@@ -50,13 +25,12 @@ def view_for(game, mover_value):
 
 
 def board_string(board):
-    """64 characters (0 empty, 1 first mover, 2 second mover); cell = x*16+y*4+z."""
     return "".join(str(int(v)) for v in board.flatten())
 
 
 def play_game(player_a, player_b, first, game_id, seed, measure_memory=False):
     """Play one game. first = 'A' or 'B'. Returns (game_row, turn_rows, position_rows)."""
-    random.seed(seed)  # AIPlayer uses the global random module
+    random.seed(seed) 
     for p in (player_a, player_b):
         if hasattr(p, "reseed"):
             p.reseed(seed)
