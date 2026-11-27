@@ -1,27 +1,3 @@
-"""
-Role 5: graphs and summary tables from the runner's CSV files.
-
-Usage:
-    python analyze_results.py --results results --out figures
-
-Makes (in --out):
-    depth_vs_time.png          mean seconds per move for each search depth
-    depth_vs_nodes.png         mean nodes per move for each search depth
-    depth_vs_evaluations.png   mean heuristic evaluations per move (this is
-                               what the time actually follows)
-    pruned_vs_total_nodes.png  total nodes (without pruning) vs nodes pruned by
-                               alpha-beta, per depth. Both are ESTIMATES: the
-                               pruned count assumes the skipped parts of the
-                               tree contain no finished games.
-    summary_matchups.csv       wins / draws / average moves per matchup
-    summary_depth.csv          the numbers behind the three graphs
-
-Only moves where a search actually ran are used (nodes > 1). Moves that were
-an instant win, an instant block or the opening book are skipped.
-The depth is the CONFIGURED depth. AIPlayer searches 1 to 2 plies deeper when
-few cells are empty, so say this in the report.
-"""
-
 import argparse
 import csv
 import glob
