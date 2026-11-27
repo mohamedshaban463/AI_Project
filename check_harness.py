@@ -1,15 +1,3 @@
-"""
-Role 5: check that the harness still matches the team's code.
-
-Run this after ANY change to ai_player.py, cubic_game.py or heuristic.py:
-    python check_harness.py
-
-Check 1: CountingAIPlayer picks the same move and visits the same number of
-         nodes as the team's AIPlayer (so our counters do not change the search).
-Check 2: visited nodes + estimated pruned nodes equals the node count of plain
-         minimax (no pruning) on positions where nobody can win within 2 plies.
-"""
-
 import random
 
 from ai_player import AIPlayer
@@ -33,7 +21,6 @@ def random_position(pieces, seed):
 
 
 def quiet(game, evaluator):
-    """No one has won, and no line holds 3 pieces of one player (no win within 2 plies)."""
     if game.check_winner() is not None:
         return False
     for line in evaluator.lines:
@@ -44,7 +31,6 @@ def quiet(game, evaluator):
 
 
 def plain_count(game, depth, maximizing):
-    """Number of _minimax calls with NO pruning (same finished-game checks)."""
     count = 1
     if game.check_winner() is not None or game.is_board_full() or depth == 0:
         return count
