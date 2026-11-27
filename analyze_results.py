@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e6e5e1"
-BLUE, ORANGE = "#2a78d6", "#eb6834"   # categorical slots 1 and 2
+BLUE, ORANGE = "#2a78d6", "#eb6834" 
 
 
 def read_rows(pattern):
@@ -35,7 +35,6 @@ def depth_stats(turns):
         d = int(m.group(1))
         stats[d]["sec"].append(float(r["seconds"]))
         stats[d]["nodes"].append(int(r["nodes"]))
-        # older result files do not have these columns, so use .get
         if r.get("cutoffs", "") != "":
             stats[d]["cut"].append(int(r["cutoffs"]))
         if r.get("pruned_nodes_est", "") != "":
@@ -86,7 +85,6 @@ def compact(v):
 
 
 def pruned_chart(depths, totals, pruned, path):
-    """Log scale, so every depth is visible even though counts grow ~50x per level."""
     fig, ax = new_axes("Pruned nodes vs total nodes per move (log scale)",
                        "Search depth (configured)", "Mean nodes per move (estimate, log scale)")
     ax.set_yscale("log")
@@ -135,7 +133,6 @@ def main():
     if not games:
         raise SystemExit(f"No *_games.csv files in {args.results}. Run runner.py first.")
 
-    # ---- matchup table
     by_match = defaultdict(list)
     for g in games:
         by_match[(g["player_A"], g["player_B"])].append(g)
@@ -157,7 +154,6 @@ def main():
         print(f"  {s['player_A']} vs {s['player_B']}: {s['games']} games, "
               f"A {s['A_wins']} / B {s['B_wins']} / draws {s['draws']}")
 
-    # ---- depth table and graphs
     stats = depth_stats(turns)
     if not stats:
         print("No searched minimax moves found, so no depth graphs were made.")
