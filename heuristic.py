@@ -4,7 +4,7 @@ from cubic_game import CubicGame, Player
 
 
 class HeuristicEvaluator:
-    def __init__(self):
+    def __init__(self, weights=None):
         self.weights = {
             'four_in_row': 10000,
             'three_in_row': 100,
@@ -12,20 +12,19 @@ class HeuristicEvaluator:
             'center_control': 5,
             'blocking': 50,
         }
+
+        if weights:
+            self.weights.update(weights)
+        
         self.lines = self._get_all_lines()
         self.position_values = self._initialize_position_values()
 
     def _initialize_position_values(self) -> np.ndarray:
-        values = np.zeros((4, 4, 4))
-        center = 1.5
-
-        for x in range(4):
-            for y in range(4):
-                for z in range(4):
-                    dist = abs(x - center) + abs(y - center) + abs(z - center)
-                    values[x, y, z] = 4.5 - dist
-
-        return values
+        counts = np.zeros((4,4,4))
+        for line in self.lines:
+            for x, y, z,in line:
+                counts[x, y, z] += 1
+        return counts / counts.max()
 
     def evaluate(self, game: CubicGame, player: Player) -> float:
         opponent = Player.AI if player == Player.HUMAN else Player.HUMAN
@@ -105,7 +104,7 @@ class HeuristicEvaluator:
                 lines.append([(x, y, z) for y in range(4)])
 
         for x in range(4):
-            for y in range(4):
+            for z in range(4):
                 lines.append([(x, y, z) for z in range(4)])
 
         for z in range(4):
