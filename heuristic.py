@@ -1,5 +1,5 @@
 import numpy as np
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 from cubic_game import CubicGame, Player
 
 
@@ -9,6 +9,7 @@ class HeuristicEvaluator:
             'four_in_row': 10000,
             'three_in_row': 100,
             'two_in_row': 10,
+            'one_in_row': 1,
             'center_control': 5,
             'blocking': 50,
         }
@@ -17,6 +18,7 @@ class HeuristicEvaluator:
             self.weights.update(weights)
         
         self.lines = self._get_all_lines()
+        assert len({tuple(l) for l in self.lines}) == 76, "expected 76 distinct lines"
         self.position_values = self._initialize_position_values()
 
     def _initialize_position_values(self) -> np.ndarray:
@@ -63,15 +65,15 @@ class HeuristicEvaluator:
             elif player_count == 2:
                 score += self.weights['two_in_row']
             elif player_count == 1:
-                score += 1
+               score += self.weights['one_in_row']
 
         if player_count == 0:
             if opponent_count == 3:
-                score -= self.weights['three_in_row'] * 1.2
+                score -= (self.weights['three_in_row'] + self.weights['blocking'])
             elif opponent_count == 2:
                 score -= self.weights['two_in_row']
             elif opponent_count == 1:
-                score -= 1
+                score -= self.weights['one_in_row']
 
         return score
 
@@ -104,7 +106,7 @@ class HeuristicEvaluator:
                 lines.append([(x, y, z) for y in range(4)])
 
         for x in range(4):
-            for z in range(4):
+            for y in range(4):
                 lines.append([(x, y, z) for z in range(4)])
 
         for z in range(4):
@@ -126,7 +128,7 @@ class HeuristicEvaluator:
 
         return lines
 
-    def find_winning_move(self, game: CubicGame, player: Player) -> Tuple[int, int, int]:
+    def find_winning_move(self, game: CubicGame, player: Player) -> Optional[Tuple[int, int, int]]:
         for move in game.get_available_moves():
             x, y, z = move
             game.make_move(x, y, z, player)
@@ -139,6 +141,6 @@ class HeuristicEvaluator:
 
         return None
 
-    def find_blocking_move(self, game: CubicGame, player: Player) -> Tuple[int, int, int]:
+    def find_blocking_move(self, game: CubicGame, player: Player) -> Optional[Tuple[int, int, int]]:
         opponent = Player.AI if player == Player.HUMAN else Player.HUMAN
         return self.find_winning_move(game, opponent)
