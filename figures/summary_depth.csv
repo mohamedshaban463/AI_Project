@@ -1,5 +1,0 @@
-depth,searched_moves,mean_seconds_per_move,mean_nodes_visited,mean_cutoffs,mean_pruned_nodes_est,mean_total_nodes_without_pruning_est,pruned_share_est,mean_heuristic_evaluations
-1,76,0.1194,62.0,0.0,0.0,62.0,0.0,121.9
-2,185,2.08,285.0,54.8,3027.9,3312.9,0.914,3482.3
-3,56,12.8177,4134.3,213.9,186769.0,190903.3,0.978,19653.6
-4,23,106.4586,11936.0,3217.2,6333205.3,6345141.3,0.998,178378.3
