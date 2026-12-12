@@ -1,0 +1,11 @@
+game_id,seed,first_mover,player_A,player_B,winner,winner_name,moves,total_seconds,peak_memory_kb
+1,42,A,minimax_d3_nopruning,random,A,minimax_d3_nopruning,15,142.1233,
+2,43,B,minimax_d3_nopruning,random,A,minimax_d3_nopruning,14,151.6139,
+3,44,A,minimax_d3_nopruning,random,A,minimax_d3_nopruning,9,82.9891,
+4,45,B,minimax_d3_nopruning,random,A,minimax_d3_nopruning,14,152.0704,
+5,46,A,minimax_d3_nopruning,random,A,minimax_d3_nopruning,13,129.188,
+6,47,B,minimax_d3_nopruning,random,A,minimax_d3_nopruning,12,130.1967,
+7,48,A,minimax_d3_nopruning,random,A,minimax_d3_nopruning,11,106.5183,
+8,49,B,minimax_d3_nopruning,random,A,minimax_d3_nopruning,12,131.6808,
+9,50,A,minimax_d3_nopruning,random,A,minimax_d3_nopruning,11,102.802,
+10,51,B,minimax_d3_nopruning,random,A,minimax_d3_nopruning,16,162.0702,
