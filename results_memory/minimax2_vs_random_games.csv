@@ -1,0 +1,4 @@
+game_id,seed,first_mover,player_A,player_B,winner,winner_name,moves,total_seconds,peak_memory_kb
+1,42,A,minimax_d2,random,A,minimax_d2,15,1.9835,27.7
+2,43,B,minimax_d2,random,A,minimax_d2,16,2.6211,39.4
+3,44,A,minimax_d2,random,A,minimax_d2,15,1.8665,50.3
