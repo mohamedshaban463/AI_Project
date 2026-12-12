@@ -32,6 +32,10 @@ def _subtree_size(empties, depth):
 
 class CountingAIPlayer(AIPlayer):
 
+    # alpha-beta is on by default, so building CountingAIPlayer directly (as
+    # check_harness.py does) still behaves exactly like the team's AIPlayer.
+    use_alpha_beta = True
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.cutoffs = 0
@@ -81,7 +85,7 @@ class CountingAIPlayer(AIPlayer):
                 game.board[x, y, z] = Player.EMPTY.value
                 best_score = max(best_score, score)
                 alpha = max(alpha, best_score)
-                if beta <= alpha:
+                if self.use_alpha_beta and beta <= alpha:
                     self._record_cutoff(len(moves), i, depth)
                     break
             return best_score
@@ -93,7 +97,7 @@ class CountingAIPlayer(AIPlayer):
             game.board[x, y, z] = Player.EMPTY.value
             best_score = min(best_score, score)
             beta = min(beta, best_score)
-            if beta <= alpha:
+            if self.use_alpha_beta and beta <= alpha:
                 self._record_cutoff(len(moves), i, depth)
                 break
         return best_score
@@ -101,11 +105,21 @@ class CountingAIPlayer(AIPlayer):
 
 class MinimaxPlayer:
 
-    def __init__(self, depth, time_limit=None):
+    def __init__(self, depth, time_limit=None, heuristic="h1", use_alpha_beta=True):
         self.depth = depth
-        self.name = f"minimax_d{depth}"
+        self.heuristic = heuristic
+        self.use_alpha_beta = use_alpha_beta
+        # h1 keeps the old name so older result files still match
+        self.name = (f"minimax_d{depth}"
+                     + ("" if heuristic == "h1" else f"_{heuristic}")
+                     + ("" if use_alpha_beta else "_nopruning"))
         self.ai = CountingAIPlayer("hard", time_limit=time_limit or 1e9)
-        self.ai.max_depth = depth 
+        self.ai.max_depth = depth
+        self.ai.use_alpha_beta = use_alpha_beta
+        if heuristic != "h1":
+            # works with the team's current ai_player.py (no heuristic argument needed)
+            self.ai.evaluator.set_heuristic(heuristic)
+
     @property
     def nodes_evaluated(self):
         return self.ai.nodes_evaluated
@@ -131,5 +145,18 @@ def make_player(spec, seed=None):
     if spec == "random":
         return RandomPlayer(seed)
     if spec.startswith("minimax:"):
-        return MinimaxPlayer(int(spec.split(":", 1)[1]))
-    raise ValueError(f"Unknown player '{spec}'. Use 'random' or 'minimax:N'.")
+        parts = spec.split(":")
+        depth = int(parts[1])
+        heuristic = "h1"
+        use_alpha_beta = True
+        for token in parts[2:]:
+            t = token.strip().lower()
+            if t in ("h1", "h2"):
+                heuristic = t
+            elif t in ("nopruning", "noprune", "off", "false"):
+                use_alpha_beta = False
+            else:
+                raise ValueError(f"Unknown option '{token}'. Use h1, h2 or nopruning.")
+        return MinimaxPlayer(depth, heuristic=heuristic, use_alpha_beta=use_alpha_beta)
+    raise ValueError(f"Unknown player '{spec}'. Use 'random', 'minimax:N', "
+                     f"'minimax:N:h2' or 'minimax:N:h1:nopruning'.")
