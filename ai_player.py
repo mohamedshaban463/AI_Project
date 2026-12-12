@@ -1,67 +1,111 @@
 import random
+import time
+from typing import Optional, Tuple
 
-from ai_player import AIPlayer
-from cubic_game import Player
+from cubic_game import CubicGame, Player
+from heuristic import HeuristicEvaluator
 
 
-class RandomPlayer:
-
-    def __init__(self, seed=None):
-        self.name = "random"
-        self.depth = ""
-        self.rng = random.Random(seed)
+class AIPlayer:
+    def __init__(self, difficulty: str = 'hard', time_limit: float = 2.0,
+                 heuristic_type: str = 'h1', use_alpha_beta: bool = True):
+        self.evaluator = HeuristicEvaluator(heuristic_type)
+        self.heuristic_type = heuristic_type
+        self.use_alpha_beta = use_alpha_beta
+        self.difficulty = difficulty
+        self.time_limit = time_limit
         self.nodes_evaluated = 0
-        self.cutoffs = None
-        self.pruned_nodes = None
-        self.evaluations = None
+        self.move_time = 0
 
-    def reseed(self, seed):
-        self.rng.seed(seed)
+        if difficulty == 'easy':
+            self.max_depth = 2
+        elif difficulty == 'medium':
+            self.max_depth = 3
+        else:
+            self.max_depth = 4
 
-    def get_move(self, game):
-        moves = game.get_available_moves()
-        return self.rng.choice(moves) if moves else None
+    def get_move(self, game: CubicGame) -> Optional[Tuple[int, int, int]]:
+        start_time = time.time()
+        self.nodes_evaluated = 1
 
+        available_moves = game.get_available_moves()
+        if not available_moves:
+            return None
 
-def _subtree_size(empties, depth):
-    size = 1
-    if depth > 0 and empties > 0:
-        size += empties * _subtree_size(empties - 1, depth - 1)
-    return size
+        if self.difficulty == 'easy' and random.random() < 0.3:
+            self.move_time = time.time() - start_time
+            return random.choice(available_moves)
 
+        winning_move = self.evaluator.find_winning_move(game, Player.AI)
+        if winning_move:
+            self.move_time = time.time() - start_time
+            return winning_move
 
-class CountingAIPlayer(AIPlayer):
+        blocking_move = self.evaluator.find_blocking_move(game, Player.AI)
+        if blocking_move and self.difficulty != 'easy':
+            self.move_time = time.time() - start_time
+            return blocking_move
 
-    # alpha-beta is on by default, so building CountingAIPlayer directly (as
-    # check_harness.py does) still behaves exactly like the team's AIPlayer.
-    use_alpha_beta = True
+        if len(available_moves) == 64:
+            center_moves = [
+                (1, 1, 1), (1, 1, 2), (1, 2, 1), (1, 2, 2),
+                (2, 1, 1), (2, 1, 2), (2, 2, 1), (2, 2, 2)
+            ]
+            self.move_time = time.time() - start_time
+            return random.choice(center_moves)
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.cutoffs = 0
-        self.pruned_nodes = 0
-        self.evaluations = 0
-        real_evaluate = self.evaluator.evaluate
+        moves_remaining = len(available_moves)
+        if moves_remaining <= 10:
+            target_depth = min(self.max_depth + 2, 6)
+        elif moves_remaining <= 20:
+            target_depth = min(self.max_depth + 1, 5)
+        else:
+            target_depth = self.max_depth
 
-        def counted_evaluate(game, player):
-            self.evaluations += 1
-            return real_evaluate(game, player)
+        ordered_moves = self._order_moves(game, available_moves, Player.AI)
+        best_move = ordered_moves[0]
 
-        self.evaluator.evaluate = counted_evaluate
+        for current_depth in range(1, target_depth + 1):
+            if time.time() - start_time >= self.time_limit:
+                break
 
-    def get_move(self, game):
-        self.cutoffs = 0
-        self.pruned_nodes = 0
-        self.evaluations = 0
-        return super().get_move(game)
+            if best_move in ordered_moves:
+                ordered_moves.remove(best_move)
+                ordered_moves.insert(0, best_move)
 
-    def _record_cutoff(self, n_moves, index, depth):
-        self.cutoffs += 1
-        skipped = n_moves - index - 1
-        if skipped > 0:
-            self.pruned_nodes += skipped * _subtree_size(n_moves - 1, depth - 1)
+            iter_best_score = float('-inf')
+            iter_best_move = None
+            alpha = float('-inf')
+            beta = float('inf')
+            timed_out = False
 
-    def _minimax(self, game, depth, alpha, beta, is_maximizing):
+            for move in ordered_moves:
+                if time.time() - start_time >= self.time_limit:
+                    timed_out = True
+                    break
+
+                x, y, z = move
+                game.board[x, y, z] = Player.AI.value
+                score = self._minimax(game, current_depth - 1, alpha, beta, False)
+                game.board[x, y, z] = Player.EMPTY.value
+
+                if score > iter_best_score:
+                    iter_best_score = score
+                    iter_best_move = move
+
+                alpha = max(alpha, iter_best_score)
+
+            if iter_best_move is not None and (not timed_out or best_move is None):
+                best_move = iter_best_move
+
+            if iter_best_score >= 9000:
+                break
+
+        self.move_time = time.time() - start_time
+        return best_move
+
+    def _minimax(self, game: CubicGame, depth: int, alpha: float,
+                 beta: float, is_maximizing: bool) -> float:
         self.nodes_evaluated += 1
 
         winner = game.check_winner()
@@ -78,85 +122,52 @@ class CountingAIPlayer(AIPlayer):
         moves = self._order_moves(game, game.get_available_moves(), player)
 
         if is_maximizing:
-            best_score = float("-inf")
-            for i, (x, y, z) in enumerate(moves):
+            best_score = float('-inf')
+            for x, y, z in moves:
                 game.board[x, y, z] = player.value
                 score = self._minimax(game, depth - 1, alpha, beta, False)
                 game.board[x, y, z] = Player.EMPTY.value
                 best_score = max(best_score, score)
                 alpha = max(alpha, best_score)
                 if self.use_alpha_beta and beta <= alpha:
-                    self._record_cutoff(len(moves), i, depth)
                     break
             return best_score
 
-        best_score = float("inf")
-        for i, (x, y, z) in enumerate(moves):
+        best_score = float('inf')
+        for x, y, z in moves:
             game.board[x, y, z] = player.value
             score = self._minimax(game, depth - 1, alpha, beta, True)
             game.board[x, y, z] = Player.EMPTY.value
             best_score = min(best_score, score)
             beta = min(beta, best_score)
             if self.use_alpha_beta and beta <= alpha:
-                self._record_cutoff(len(moves), i, depth)
                 break
         return best_score
 
+    def _order_moves(self, game: CubicGame, moves: list, player: Player) -> list:
+        move_scores = []
 
-class MinimaxPlayer:
+        for move in moves:
+            x, y, z = move
+            center_bonus = sum(10 for coord in (x, y, z) if coord in (1, 2))
 
-    def __init__(self, depth, time_limit=None, heuristic="h1", use_alpha_beta=True):
-        self.depth = depth
-        self.heuristic = heuristic
-        self.use_alpha_beta = use_alpha_beta
-        # h1 keeps the old name so older result files still match
-        self.name = (f"minimax_d{depth}"
-                     + ("" if heuristic == "h1" else f"_{heuristic}")
-                     + ("" if use_alpha_beta else "_nopruning"))
-        self.ai = CountingAIPlayer("hard", time_limit=time_limit or 1e9)
-        self.ai.max_depth = depth
-        self.ai.use_alpha_beta = use_alpha_beta
-        if heuristic != "h1":
-            # works with the team's current ai_player.py (no heuristic argument needed)
-            self.ai.evaluator.set_heuristic(heuristic)
+            game.board[x, y, z] = player.value
+            heuristic_score = self.evaluator.evaluate(game, Player.AI)
+            game.board[x, y, z] = Player.EMPTY.value
 
-    @property
-    def nodes_evaluated(self):
-        return self.ai.nodes_evaluated
-
-    @property
-    def cutoffs(self):
-        return self.ai.cutoffs
-
-    @property
-    def pruned_nodes(self):
-        return self.ai.pruned_nodes
-
-    @property
-    def evaluations(self):
-        return self.ai.evaluations
-
-    def get_move(self, game):
-        return self.ai.get_move(game)
-
-
-def make_player(spec, seed=None):
-    spec = spec.strip().lower()
-    if spec == "random":
-        return RandomPlayer(seed)
-    if spec.startswith("minimax:"):
-        parts = spec.split(":")
-        depth = int(parts[1])
-        heuristic = "h1"
-        use_alpha_beta = True
-        for token in parts[2:]:
-            t = token.strip().lower()
-            if t in ("h1", "h2"):
-                heuristic = t
-            elif t in ("nopruning", "noprune", "off", "false"):
-                use_alpha_beta = False
+            if player == Player.AI:
+                move_scores.append((move, heuristic_score + center_bonus))
             else:
-                raise ValueError(f"Unknown option '{token}'. Use h1, h2 or nopruning.")
-        return MinimaxPlayer(depth, heuristic=heuristic, use_alpha_beta=use_alpha_beta)
-    raise ValueError(f"Unknown player '{spec}'. Use 'random', 'minimax:N', "
-                     f"'minimax:N:h2' or 'minimax:N:h1:nopruning'.")
+                move_scores.append((move, heuristic_score - center_bonus))
+
+        move_scores.sort(key=lambda item: item[1], reverse=(player == Player.AI))
+        return [move for move, _ in move_scores]
+
+    def get_statistics(self) -> dict:
+        return {
+            'nodes_evaluated': self.nodes_evaluated,
+            'time_seconds': round(self.move_time, 3),
+            'nodes_per_second': (
+                int(self.nodes_evaluated / self.move_time) if self.move_time > 0 else 0
+            )
+        }
