@@ -7,8 +7,11 @@ from heuristic import HeuristicEvaluator
 
 
 class AIPlayer:
-    def __init__(self, difficulty: str = 'hard', time_limit: float = 2.0):
-        self.evaluator = HeuristicEvaluator()
+    def __init__(self, difficulty: str = 'hard', time_limit: float = 2.0,
+                 heuristic_type: str = 'h1', use_alpha_beta: bool = True):
+        self.evaluator = HeuristicEvaluator(heuristic_type)
+        self.heuristic_type = heuristic_type
+        self.use_alpha_beta = use_alpha_beta
         self.difficulty = difficulty
         self.time_limit = time_limit
         self.nodes_evaluated = 0
@@ -126,7 +129,7 @@ class AIPlayer:
                 game.board[x, y, z] = Player.EMPTY.value
                 best_score = max(best_score, score)
                 alpha = max(alpha, best_score)
-                if beta <= alpha:
+                if self.use_alpha_beta and beta <= alpha:
                     break
             return best_score
 
@@ -137,7 +140,7 @@ class AIPlayer:
             game.board[x, y, z] = Player.EMPTY.value
             best_score = min(best_score, score)
             beta = min(beta, best_score)
-            if beta <= alpha:
+            if self.use_alpha_beta and beta <= alpha:
                 break
         return best_score
 
