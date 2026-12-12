@@ -27,6 +27,8 @@ class CubicGUIEnhanced:
         self.ai = None
         self.current_player = Player.HUMAN
         self.ai_difficulty = 'medium'
+        self.ai_heuristic = 'h1'
+        self.ai_use_alpha_beta = True
         self.buttons = {}
         self.game_active = False
         self.ai_thinking = False
@@ -351,7 +353,7 @@ class CubicGUIEnhanced:
     def show_new_game_dialog(self):
         dialog = tk.Toplevel(self.root)
         dialog.title("New Game Setup")
-        dialog.geometry("450x380")
+        dialog.geometry("450x670")
         dialog.configure(bg=self.colors['secondary_bg'])
         dialog.transient(self.root)
         dialog.grab_set()
@@ -404,6 +406,68 @@ class CubicGUIEnhanced:
             
         tk.Label(
             dialog,
+            text="AI Heuristic:",
+            font=("Arial", 13, "bold"),
+            bg=self.colors['secondary_bg'],
+            fg=self.colors['text']
+        ).pack(pady=(20, 8))
+
+        heuristic_var = tk.StringVar(value=self.ai_heuristic)
+
+        heuristic_options = [
+            ("H1 - Line counting", "h1"),
+            ("H2 - Line counting + forks + centre control", "h2")
+        ]
+
+        for text, value in heuristic_options:
+            tk.Radiobutton(
+                dialog,
+                text=text,
+                variable=heuristic_var,
+                value=value,
+                font=("Arial", 11),
+                bg=self.colors['secondary_bg'],
+                fg=self.colors['text'],
+                selectcolor=self.colors['accent'],
+                activebackground=self.colors['secondary_bg'],
+                activeforeground=self.colors['text'],
+                borderwidth=0,
+                highlightthickness=0
+            ).pack(anchor=tk.W, padx=60, pady=3)
+
+        tk.Label(
+            dialog,
+            text="Alpha-Beta Pruning:",
+            font=("Arial", 13, "bold"),
+            bg=self.colors['secondary_bg'],
+            fg=self.colors['text']
+        ).pack(pady=(20, 8))
+
+        pruning_var = tk.StringVar(value="on" if self.ai_use_alpha_beta else "off")
+
+        pruning_options = [
+            ("On - prune the search tree", "on"),
+            ("Off - plain Minimax, no pruning", "off")
+        ]
+
+        for text, value in pruning_options:
+            tk.Radiobutton(
+                dialog,
+                text=text,
+                variable=pruning_var,
+                value=value,
+                font=("Arial", 11),
+                bg=self.colors['secondary_bg'],
+                fg=self.colors['text'],
+                selectcolor=self.colors['accent'],
+                activebackground=self.colors['secondary_bg'],
+                activeforeground=self.colors['text'],
+                borderwidth=0,
+                highlightthickness=0
+            ).pack(anchor=tk.W, padx=60, pady=3)
+
+        tk.Label(
+            dialog,
             text="Who plays first?",
             font=("Arial", 13, "bold"),
             bg=self.colors['secondary_bg'],
@@ -435,6 +499,8 @@ class CubicGUIEnhanced:
             
         def start():
             self.ai_difficulty = difficulty_var.get()
+            self.ai_heuristic = heuristic_var.get()
+            self.ai_use_alpha_beta = (pruning_var.get() == "on")
             first = Player.HUMAN if first_player_var.get() == "human" else Player.AI
             dialog.destroy()
             self.start_new_game(first)
@@ -456,7 +522,8 @@ class CubicGUIEnhanced:
     def start_new_game(self, first_player: Player):
         """Start a new game"""
         self.game = CubicGame()
-        self.ai = AIPlayer(self.ai_difficulty)
+        self.ai = AIPlayer(self.ai_difficulty, heuristic_type=self.ai_heuristic,
+                           use_alpha_beta=self.ai_use_alpha_beta)
         self.current_player = first_player
         self.game_active = True
         self.ai_thinking = False
@@ -477,6 +544,8 @@ class CubicGUIEnhanced:
         diff_map = {'easy': '🟢 Easy', 'medium': '🟡 Medium', 'hard': '🔴 Hard'}
         self.info_label.configure(
             text=f"Difficulty: {diff_map[self.ai_difficulty]} | "
+                 f"Heuristic: {self.ai_heuristic.upper()} | "
+                 f"Alpha-Beta: {'ON' if self.ai_use_alpha_beta else 'OFF'} | "
                  f"First: {'You' if first_player == Player.HUMAN else 'AI'}"
         )
         
@@ -571,6 +640,8 @@ class CubicGUIEnhanced:
         
         text = f"Moves Played: {moves_made}\n"
         text += f"Difficulty: {self.ai_difficulty.title()}\n"
+        text += f"Heuristic: {self.ai_heuristic.upper()}\n"
+        text += "Alpha-Beta: " + ("ON" if self.ai_use_alpha_beta else "OFF") + "\n"
         text += "-" * 25 + "\n"
         
         if stats:
