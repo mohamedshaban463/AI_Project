@@ -1,32 +1,3 @@
-"""
-Role 5: tables and graphs from the runner's CSV files.
-
-Usage:
-    python analyze_results.py --results results --out figures
-
-Makes (in --out):
-    summary_matchups.csv             wins / draws / average moves per matchup
-    summary_depth.csv                one row per heuristic and depth (alpha-beta on)
-    summary_pruning_check.csv        measured full tree (no-pruning runs) vs the estimate
-    time_per_move_by_depth.png       mean seconds per move, log scale, heuristics 1 and 2
-    depth_vs_nodes.png               mean nodes visited per move, heuristics 1 and 2
-    depth_vs_evaluations.png         mean heuristic evaluations per move
-    nodes_pruning_by_depth.png       nodes per move with and without alpha-beta (h1)
-    nodes_pruning_by_depth_h2.png    the same for heuristic 2
-
-Player names understood: minimax_d2 (heuristic 1), minimax_d2_h2 (heuristic 2) and
-minimax_d2_nopruning (plain minimax, no alpha-beta). Moves where no search ran
-(instant win, instant block, opening book: nodes <= 1) are skipped.
-
-The "full tree" bar uses a MEASURED node count when a no-pruning run exists for that
-depth (same seeds, same games). Otherwise it is estimated: visited nodes plus the
-estimated nodes skipped by alpha-beta (assumes the skipped parts contain no finished
-games), and the bar is hatched and marked "est.".
-
-The depth is the CONFIGURED depth. AIPlayer searches 1 to 2 plies deeper when few
-cells are empty.
-"""
-
 import argparse
 import csv
 import glob
