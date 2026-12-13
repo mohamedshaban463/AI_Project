@@ -8,40 +8,66 @@ from collections import defaultdict
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FuncFormatter
+from matplotlib.ticker import FuncFormatter, LogLocator
 
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e6e5e1"
-BLUE, ORANGE = "#2a78d6", "#eb6834" 
-
-
-def read_rows(pattern):
-    rows = []
-    for path in sorted(glob.glob(pattern)):
-        with open(path, newline="") as f:
-            rows.extend(csv.DictReader(f))
-    return rows
+BLUE, ORANGE = "#2a78d6", "#eb6834"   # categorical slots 1 and 2
+SERIES_COLOR = {"h1": BLUE, "h2": ORANGE}
+NAME = re.compile(r"minimax_d(\d+)(?:_(h\d))?(_nopruning)?")
 
 
 def mean(values):
     return sum(values) / len(values) if values else 0.0
 
 
-def depth_stats(turns):
-    stats = defaultdict(lambda: {"sec": [], "nodes": [], "cut": [], "pruned": [], "evals": []})
+def compact(v):
+    v = float(v)
+    if v >= 1e6:
+        return f"{v / 1e6:.1f}M"
+    if v >= 1e3:
+        return f"{v / 1e3:.1f}K"
+    return f"{v:.0f}"
+
+
+def read_rows(pattern):
+    rows = []
+    for path in sorted(glob.glob(pattern)):
+        with open(path, newline="") as f:
+            for r in csv.DictReader(f):
+                r["_file"] = os.path.basename(path)
+                rows.append(r)
+    return rows
+
+
+def write_csv(path, rows):
+    if rows:
+        with open(path, "w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+            writer.writeheader()
+            writer.writerows(rows)
+
+
+def load_turns(turns):
+    """rows[(heuristic, depth, pruning, vs_random)] -> turns where a search ran."""
+    rows = defaultdict(list)
     for r in turns:
-        m = re.fullmatch(r"minimax_d(\d+)", r["player"])
+        m = NAME.fullmatch(r["player"])
         if not m or int(r["nodes"]) <= 1:
             continue
-        d = int(m.group(1))
-        stats[d]["sec"].append(float(r["seconds"]))
-        stats[d]["nodes"].append(int(r["nodes"]))
-        if r.get("cutoffs", "") != "":
-            stats[d]["cut"].append(int(r["cutoffs"]))
-        if r.get("pruned_nodes_est", "") != "":
-            stats[d]["pruned"].append(int(r["pruned_nodes_est"]))
-        if r.get("evaluations", "") != "":
-            stats[d]["evals"].append(int(r["evaluations"]))
-    return stats
+        key = (m.group(2) or "h1", int(m.group(1)), "off" if m.group(3) else "on",
+               "_vs_random_" in r["_file"])
+        rows[key].append(r)
+    return rows
+
+
+def pruned_on(rows, h, d):
+    """alpha-beta ON, all opponents."""
+    return rows.get((h, d, "on", True), []) + rows.get((h, d, "on", False), [])
+
+
+def ints(rows, column):
+    # older result files do not have every column, so skip empty values
+    return [int(r[column]) for r in rows if r.get(column, "") != ""]
 
 
 def new_axes(title, xlabel, ylabel):
@@ -60,65 +86,89 @@ def new_axes(title, xlabel, ylabel):
     return fig, ax
 
 
-def line_chart(depths, values, title, ylabel, path, fmt):
-    fig, ax = new_axes(title, "Search depth (configured)", ylabel)
-    ax.plot(depths, values, color=BLUE, linewidth=2, marker="o", markersize=9,
-            markeredgecolor=SURFACE, markeredgewidth=2)
-    for x, y in zip(depths, values):
-        ax.annotate(fmt(y), (x, y), textcoords="offset points", xytext=(0, 11),
-                    ha="center", color=INK, fontsize=9)
-    ax.set_xticks(depths)
-    ax.set_ylim(0, max(values) * 1.2)
-    ax.margins(x=0.12)
+def finish(fig, ax, path, legend=True):
+    if legend:
+        leg = ax.legend(frameon=False, fontsize=9, loc="upper left")
+        for text in leg.get_texts():
+            text.set_color(INK2)
     fig.tight_layout()
     fig.savefig(path, facecolor=SURFACE)
     plt.close(fig)
 
 
-def compact(v):
-    v = float(v)
-    if v >= 1e6:
-        return f"{v / 1e6:.1f}M"
-    if v >= 1e3:
-        return f"{v / 1e3:.1f}K"
-    return f"{v:.0f}"
+def line_chart(series, title, ylabel, path, fmt, log=False):
+    """series = {"h1": (depths, values), "h2": (depths, values)}."""
+    fig, ax = new_axes(title, "Search depth (configured)", ylabel)
+    by_depth, all_values = defaultdict(list), []
+    for name, (depths, values) in sorted(series.items()):
+        ax.plot(depths, values, color=SERIES_COLOR.get(name, BLUE), linewidth=2, marker="o",
+                markersize=9, markeredgecolor=SURFACE, markeredgewidth=2,
+                label=f"Heuristic {name[1:]}")
+        for x, y in zip(depths, values):
+            by_depth[x].append((y, name))
+        all_values += values
+    # at each depth the higher value is labelled above its point, the lower one below
+    for x, pts in by_depth.items():
+        pts.sort(reverse=True)
+        for rank, (y, _) in enumerate(pts):
+            ax.annotate(fmt(y), (x, y), textcoords="offset points",
+                        xytext=(0, 11 if rank == 0 else -19), ha="center", color=INK, fontsize=9)
+    ax.set_xticks(sorted(by_depth))
+    if log:
+        ax.set_yscale("log")
+        ax.set_ylim(min(all_values) / 4, max(all_values) * 4)
+        ax.yaxis.set_major_locator(LogLocator(base=10))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.yaxis.set_minor_formatter(FuncFormatter(lambda v, _: ""))
+    else:
+        top = max(all_values)
+        ax.set_ylim(-0.1 * top, top * 1.2)
+        ax.set_yticks([t for t in ax.get_yticks() if t >= 0])
+        ax.margins(x=0.12)
+    finish(fig, ax, path, legend=len(series) > 1)
 
 
-def pruned_chart(depths, totals, pruned, path):
-    fig, ax = new_axes("Pruned nodes vs total nodes per move (log scale)",
-                       "Search depth (configured)", "Mean nodes per move (estimate, log scale)")
+def nodes_chart(rows, h, path):
+    depths = sorted({d for (hh, d, p, _) in rows if hh == h and p == "on"})
+    full, visited, measured = [], [], []
+    for d in depths:
+        on, off = rows.get((h, d, "on", True), []), rows.get((h, d, "off", True), [])
+        if on and off:   # same seeds, same games: exact comparison
+            vis, tot, ok = mean(ints(on, "nodes")), mean(ints(off, "nodes")), True
+        else:
+            src = pruned_on(rows, h, d)
+            vis = mean(ints(src, "nodes"))
+            tot, ok = vis + mean(ints(src, "pruned_nodes_est")), False
+        visited.append(vis)
+        full.append(tot)
+        measured.append(ok)
+    fig, ax = new_axes(f"Nodes per move with and without alpha-beta pruning (heuristic {h[1:]})",
+                       "Search depth", "Mean nodes per move (log scale)")
     ax.set_yscale("log")
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: compact(v)))
     ax.yaxis.set_minor_formatter(FuncFormatter(lambda v, _: ""))
-    idx = list(range(len(depths)))
     w = 0.3
-    ax.bar([i - 0.17 for i in idx], totals, width=w, color=BLUE, edgecolor=SURFACE,
-           linewidth=2, label="Total nodes without pruning")
-    ax.bar([i + 0.17 for i in idx], [max(p, 0.0) for p in pruned], width=w, color=ORANGE,
-           edgecolor=SURFACE, linewidth=2, label="Pruned by alpha-beta")
-    for i, (t, p) in enumerate(zip(totals, pruned)):
-        ax.annotate(compact(t), (i - 0.17, max(t, 1)), textcoords="offset points",
-                    xytext=(0, 4), ha="center", color=INK, fontsize=8)
-        ax.annotate(compact(p), (i + 0.17, max(p, 1)), textcoords="offset points",
-                    xytext=(0, 4), ha="center", color=INK, fontsize=8)
-    ax.set_xticks(idx)
-    ax.set_xticklabels([f"{d}\n{(p / t * 100 if t else 0):.1f}% pruned"
-                        for d, t, p in zip(depths, totals, pruned)])
-    ax.set_ylim(1, max(totals) * 8)
-    leg = ax.legend(frameon=False, fontsize=9, loc="upper left")
+    for i in range(len(depths)):
+        ax.bar(i - 0.17, full[i], width=w, color=BLUE, edgecolor=SURFACE, linewidth=2,
+               hatch=None if measured[i] else "////", alpha=1.0 if measured[i] else 0.55)
+        ax.bar(i + 0.17, visited[i], width=w, color=ORANGE, edgecolor=SURFACE, linewidth=2)
+        for x, v in ((i - 0.17, full[i]), (i + 0.17, visited[i])):
+            ax.annotate(compact(v), (x, v), textcoords="offset points", xytext=(0, 4),
+                        ha="center", color=INK2, fontsize=8)
+    ax.set_xticks(range(len(depths)))
+    ax.set_xticklabels([f"{d}\n{(1 - visited[i] / full[i]) * 100:.1f}% pruned"
+                        + ("" if measured[i] else " (est.)") for i, d in enumerate(depths)])
+    ax.set_ylim(1, max(full) * 8)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=BLUE), plt.Rectangle((0, 0), 1, 1, color=ORANGE)]
+    labels = ["Without pruning (full tree)", "With alpha-beta (visited)"]
+    if not all(measured):
+        handles.insert(1, plt.Rectangle((0, 0), 1, 1, facecolor=BLUE, alpha=0.55, hatch="////",
+                                        edgecolor=SURFACE))
+        labels.insert(1, "Without pruning, estimated")
+    leg = ax.legend(handles, labels, frameon=False, fontsize=9, loc="upper left")
     for text in leg.get_texts():
         text.set_color(INK2)
-    fig.tight_layout()
-    fig.savefig(path, facecolor=SURFACE)
-    plt.close(fig)
-
-
-def write_csv(path, rows):
-    if rows:
-        with open(path, "w", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-            writer.writeheader()
-            writer.writerows(rows)
+    finish(fig, ax, path, legend=False)
 
 
 def main():
@@ -133,6 +183,7 @@ def main():
     if not games:
         raise SystemExit(f"No *_games.csv files in {args.results}. Run runner.py first.")
 
+    # ---- matchup table
     by_match = defaultdict(list)
     for g in games:
         by_match[(g["player_A"], g["player_B"])].append(g)
@@ -154,49 +205,72 @@ def main():
         print(f"  {s['player_A']} vs {s['player_B']}: {s['games']} games, "
               f"A {s['A_wins']} / B {s['B_wins']} / draws {s['draws']}")
 
-    stats = depth_stats(turns)
-    if not stats:
+    # ---- depth tables
+    rows = load_turns(turns)
+    heuristics = [h for h in ("h1", "h2") if any(k[0] == h and k[2] == "on" for k in rows)]
+    if not heuristics:
         print("No searched minimax moves found, so no depth graphs were made.")
         return
-    depths = sorted(stats)
-    secs = [mean(stats[d]["sec"]) for d in depths]
-    nodes = [mean(stats[d]["nodes"]) for d in depths]
-    cuts = [mean(stats[d]["cut"]) if stats[d]["cut"] else None for d in depths]
-    prunes = [mean(stats[d]["pruned"]) if stats[d]["pruned"] else None for d in depths]
-    evals = [mean(stats[d]["evals"]) if stats[d]["evals"] else None for d in depths]
 
     def rnd(v, n=1):
         return "" if v is None else round(v, n)
 
-    write_csv(os.path.join(args.out, "summary_depth.csv"), [
-        {"depth": d, "searched_moves": len(stats[d]["sec"]),
-         "mean_seconds_per_move": round(secs[i], 4),
-         "mean_nodes_visited": round(nodes[i], 1),
-         "mean_cutoffs": rnd(cuts[i]),
-         "mean_pruned_nodes_est": rnd(prunes[i]),
-         "mean_total_nodes_without_pruning_est": rnd(None if prunes[i] is None else nodes[i] + prunes[i]),
-         "pruned_share_est": rnd(None if prunes[i] is None else prunes[i] / (nodes[i] + prunes[i]), 3),
-         "mean_heuristic_evaluations": rnd(evals[i])}
-        for i, d in enumerate(depths)])
+    table, per_h = [], {}
+    for h in heuristics:
+        depths = sorted({d for (hh, d, p, _) in rows if hh == h and p == "on"})
+        secs, nodes, evals = [], [], []
+        for d in depths:
+            src = pruned_on(rows, h, d)
+            sec = mean([float(r["seconds"]) for r in src])
+            nod = mean(ints(src, "nodes"))
+            cut, pru, ev = ints(src, "cutoffs"), ints(src, "pruned_nodes_est"), ints(src, "evaluations")
+            secs.append(sec)
+            nodes.append(nod)
+            evals.append(mean(ev) if ev else None)
+            table.append({
+                "heuristic": h, "depth": d, "searched_moves": len(src),
+                "mean_seconds_per_move": round(sec, 4),
+                "mean_nodes_visited": round(nod, 1),
+                "mean_cutoffs": rnd(mean(cut) if cut else None),
+                "mean_pruned_nodes_est": rnd(mean(pru) if pru else None),
+                "mean_total_nodes_without_pruning_est": rnd(nod + mean(pru) if pru else None),
+                "pruned_share_est": rnd(mean(pru) / (nod + mean(pru)) if pru else None, 3),
+                "mean_heuristic_evaluations": rnd(mean(ev) if ev else None)})
+        per_h[h] = (depths, secs, nodes, evals)
+    write_csv(os.path.join(args.out, "summary_depth.csv"), table)
 
-    line_chart(depths, secs, "Response time per move by search depth",
-               "Mean seconds per move", os.path.join(args.out, "depth_vs_time.png"),
-               lambda v: f"{v:.2f} s")
-    line_chart(depths, nodes, "Nodes searched per move by search depth",
-               "Mean nodes per move", os.path.join(args.out, "depth_vs_nodes.png"),
-               lambda v: f"{v:,.0f}")
-    if all(e is not None for e in evals):
-        line_chart(depths, evals, "Heuristic evaluations per move by search depth",
+    # ---- measured full tree vs estimate (same games, vs Random)
+    check = []
+    for h in heuristics:
+        for d in sorted({d for (hh, d, p, _) in rows if hh == h and p == "off"}):
+            on, off = rows.get((h, d, "on", True), []), rows.get((h, d, "off", True), [])
+            if on and off:
+                check.append({
+                    "heuristic": h, "depth": d, "searched_moves_pruned": len(on),
+                    "searched_moves_nopruning": len(off),
+                    "measured_full_tree": round(mean(ints(off, "nodes")), 1),
+                    "estimated_full_tree": round(mean(ints(on, "nodes")) + mean(ints(on, "pruned_nodes_est")), 1),
+                    "mean_seconds_pruned": round(mean([float(r["seconds"]) for r in on]), 4),
+                    "mean_seconds_nopruning": round(mean([float(r["seconds"]) for r in off]), 4)})
+    write_csv(os.path.join(args.out, "summary_pruning_check.csv"), check)
+
+    # ---- graphs
+    line_chart({h: (v[0], v[1]) for h, v in per_h.items()},
+               "Mean time per move by search depth (alpha-beta on)",
+               "Mean seconds per move (log scale)",
+               os.path.join(args.out, "time_per_move_by_depth.png"),
+               lambda v: f"{v:.2f} s" if v >= 0.01 else f"{v * 1000:.0f} ms", log=True)
+    line_chart({h: (v[0], v[2]) for h, v in per_h.items()},
+               "Nodes searched per move by search depth", "Mean nodes per move",
+               os.path.join(args.out, "depth_vs_nodes.png"), lambda v: f"{v:,.0f}")
+    if all(e is not None for v in per_h.values() for e in v[3]):
+        line_chart({h: (v[0], v[3]) for h, v in per_h.items()},
+                   "Heuristic evaluations per move by search depth",
                    "Mean evaluate() calls per move",
-                   os.path.join(args.out, "depth_vs_evaluations.png"),
-                   lambda v: f"{v:,.0f}")
-
-    if all(p is not None for p in prunes):
-        totals = [nodes[i] + prunes[i] for i in range(len(depths))]
-        pruned_chart(depths, totals, prunes, os.path.join(args.out, "pruned_vs_total_nodes.png"))
-    else:
-        print("The result files have no pruned-node data, so pruned_vs_total_nodes.png was "
-              "skipped. Re-run runner.py with the new players.py.")
+                   os.path.join(args.out, "depth_vs_evaluations.png"), lambda v: f"{v:,.0f}")
+    for h in heuristics:
+        nodes_chart(rows, h, os.path.join(args.out, "nodes_pruning_by_depth.png" if h == "h1"
+                                          else f"nodes_pruning_by_depth_{h}.png"))
     print(f"Graphs and tables saved in {args.out}/")
 
 
