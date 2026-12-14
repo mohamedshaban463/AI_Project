@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter, LogLocator
 
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e6e5e1"
-BLUE, ORANGE = "#2a78d6", "#eb6834"   # categorical slots 1 and 2
+BLUE, ORANGE = "#2a78d6", "#eb6834"
 SERIES_COLOR = {"h1": BLUE, "h2": ORANGE}
 NAME = re.compile(r"minimax_d(\d+)(?:_(h\d))?(_nopruning)?")
 
@@ -48,7 +48,6 @@ def write_csv(path, rows):
 
 
 def load_turns(turns):
-    """rows[(heuristic, depth, pruning, vs_random)] -> turns where a search ran."""
     rows = defaultdict(list)
     for r in turns:
         m = NAME.fullmatch(r["player"])
@@ -61,12 +60,10 @@ def load_turns(turns):
 
 
 def pruned_on(rows, h, d):
-    """alpha-beta ON, all opponents."""
     return rows.get((h, d, "on", True), []) + rows.get((h, d, "on", False), [])
 
 
 def ints(rows, column):
-    # older result files do not have every column, so skip empty values
     return [int(r[column]) for r in rows if r.get(column, "") != ""]
 
 
@@ -107,7 +104,6 @@ def line_chart(series, title, ylabel, path, fmt, log=False):
         for x, y in zip(depths, values):
             by_depth[x].append((y, name))
         all_values += values
-    # at each depth the higher value is labelled above its point, the lower one below
     for x, pts in by_depth.items():
         pts.sort(reverse=True)
         for rank, (y, _) in enumerate(pts):
@@ -133,7 +129,7 @@ def nodes_chart(rows, h, path):
     full, visited, measured = [], [], []
     for d in depths:
         on, off = rows.get((h, d, "on", True), []), rows.get((h, d, "off", True), [])
-        if on and off:   # same seeds, same games: exact comparison
+        if on and off:
             vis, tot, ok = mean(ints(on, "nodes")), mean(ints(off, "nodes")), True
         else:
             src = pruned_on(rows, h, d)
@@ -183,7 +179,6 @@ def main():
     if not games:
         raise SystemExit(f"No *_games.csv files in {args.results}. Run runner.py first.")
 
-    # ---- matchup table
     by_match = defaultdict(list)
     for g in games:
         by_match[(g["player_A"], g["player_B"])].append(g)
@@ -205,7 +200,6 @@ def main():
         print(f"  {s['player_A']} vs {s['player_B']}: {s['games']} games, "
               f"A {s['A_wins']} / B {s['B_wins']} / draws {s['draws']}")
 
-    # ---- depth tables
     rows = load_turns(turns)
     heuristics = [h for h in ("h1", "h2") if any(k[0] == h and k[2] == "on" for k in rows)]
     if not heuristics:
@@ -239,7 +233,6 @@ def main():
         per_h[h] = (depths, secs, nodes, evals)
     write_csv(os.path.join(args.out, "summary_depth.csv"), table)
 
-    # ---- measured full tree vs estimate (same games, vs Random)
     check = []
     for h in heuristics:
         for d in sorted({d for (hh, d, p, _) in rows if hh == h and p == "off"}):
@@ -254,7 +247,6 @@ def main():
                     "mean_seconds_nopruning": round(mean([float(r["seconds"]) for r in off]), 4)})
     write_csv(os.path.join(args.out, "summary_pruning_check.csv"), check)
 
-    # ---- graphs
     line_chart({h: (v[0], v[1]) for h, v in per_h.items()},
                "Mean time per move by search depth (alpha-beta on)",
                "Mean seconds per move (log scale)",
