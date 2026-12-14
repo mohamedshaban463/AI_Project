@@ -29,7 +29,6 @@ def board_string(board):
 
 
 def play_game(player_a, player_b, first, game_id, seed, measure_memory=False):
-    """Play one game. first = 'A' or 'B'. Returns (game_row, turn_rows, position_rows)."""
     random.seed(seed) 
     for p in (player_a, player_b):
         if hasattr(p, "reseed"):
