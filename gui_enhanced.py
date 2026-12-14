@@ -50,7 +50,6 @@ class CubicGUIEnhanced:
         }
         
         self.create_ui()
-        self.root.after(300, self.show_welcome)
         
     def create_ui(self):
         main_container = tk.Frame(self.root, bg=self.colors['bg'])
@@ -335,20 +334,6 @@ class CubicGUIEnhanced:
     def on_hover_leave(self, button: tk.Button):
         if button["text"] == "":
             button.configure(bg=self.colors['empty'])
-            
-    def show_welcome(self):
-        msg = (
-            "🎮 Welcome to CUBIC!\n\n"
-            "The ultimate 3D Tic-Tac-Toe experience!\n\n"
-            "🎯 Objective:\n"
-            "Get 4 marks in a row in ANY direction:\n"
-            "  • Horizontal, vertical, or through layers\n"
-            "  • Diagonal within a layer\n"
-            "  • Space diagonal through the cube\n\n"
-            "✨ 76 different ways to win!\n\n"
-            "Click 'New Game' to start your challenge!"
-        )
-        messagebox.showinfo("Welcome!", msg)
         
     def show_new_game_dialog(self):
         dialog = tk.Toplevel(self.root)
