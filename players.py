@@ -32,8 +32,6 @@ def _subtree_size(empties, depth):
 
 class CountingAIPlayer(AIPlayer):
 
-    # alpha-beta is on by default, so building CountingAIPlayer directly (as
-    # check_harness.py does) still behaves exactly like the team's AIPlayer.
     use_alpha_beta = True
 
     def __init__(self, *args, **kwargs):
@@ -109,7 +107,6 @@ class MinimaxPlayer:
         self.depth = depth
         self.heuristic = heuristic
         self.use_alpha_beta = use_alpha_beta
-        # h1 keeps the old name so older result files still match
         self.name = (f"minimax_d{depth}"
                      + ("" if heuristic == "h1" else f"_{heuristic}")
                      + ("" if use_alpha_beta else "_nopruning"))
@@ -117,7 +114,6 @@ class MinimaxPlayer:
         self.ai.max_depth = depth
         self.ai.use_alpha_beta = use_alpha_beta
         if heuristic != "h1":
-            # works with the team's current ai_player.py (no heuristic argument needed)
             self.ai.evaluator.set_heuristic(heuristic)
 
     @property
