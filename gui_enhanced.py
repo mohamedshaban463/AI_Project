@@ -505,7 +505,6 @@ class CubicGUIEnhanced:
         ).pack(pady=25)
         
     def start_new_game(self, first_player: Player):
-        """Start a new game"""
         self.game = CubicGame()
         self.ai = AIPlayer(self.ai_difficulty, heuristic_type=self.ai_heuristic,
                            use_alpha_beta=self.ai_use_alpha_beta)
